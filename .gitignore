@@ -2,3 +2,5 @@
 test_alignment
 test_fastq_gz
 __draft_settings__.json
+__pycache__/
+*.pyc
