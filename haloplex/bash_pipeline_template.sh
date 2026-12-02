@@ -176,15 +176,17 @@ echo ${dt1} ${dt2} > ${token} \
 ###################################################################
 # HALOPLEX: BQSR is DELIBERATELY ABSENT.
 #
-# The WES template restricts BaseRecalibrator with -L ${target_region}. With a
-# 71 Mb exome that leaves plenty of known sites to build covariate tables from.
-# This panel is 464 kb across 2007 regions — roughly 150x less territory. The
-# model would be fitted on a few thousand known sites at best, below what GATK
-# needs for a stable estimate; the result is either an error or, worse, a
-# confidently wrong recalibration applied to every base.
+# The limit is NOT the number of known sites. BQSR fits its covariate tables
+# per read group, and the fit is stable from roughly 100 M bases per read group.
+# A sample here has ~2.4 M read pairs, i.e. several hundred Mb — enough data.
 #
-# Running BQSR unrestricted does not help: panel data has very few off-target
-# reads to widen the training set with. Base qualities are used as-is.
+# BQSR is skipped for two other reasons:
+#   1. Amplicon depth is very uneven. A few high-depth amplicons dominate the
+#      covariate tables, so the model describes those amplicons, not the run.
+#   2. The gain is small. On a 464 kb panel with deep coverage, HaplotypeCaller
+#      calls are driven by depth; a fraction of a Phred point changes little.
+# Skipping BQSR on small amplicon panels is a common, accepted choice. Base
+# qualities from the sequencer are used as-is.
 ###################################################################
 
 
@@ -216,6 +218,7 @@ ${gatk} --java-options "-Xmx${XMXVALUE}" HaplotypeCaller \
   --dbsnp ${dbsnp} \
   -ERC GVCF \
   --native-pair-hmm-threads ${threads} && \
+[ -s ${output_file} ] && \
 du ${output_file} > ${output_file}.${dt1}.du && \
 md5sum ${output_file} > ${output_file}.${dt1}.md5 && \
 dt2=`date +%y%m%d_%H%M%S` && \
@@ -230,11 +233,12 @@ echo ${dt1} ${dt2} > ${token} \
 # easiest to miss: a sample that failed enrichment still produces a valid-looking
 # GVCF, just with fewer calls. This makes that visible per sample.
 #
-# Note the two different BEDs. Depth is measured over the Amplicons BED (1202
-# amplicons, 240 kb) because that is what was physically amplified, while calling
-# above used the Covered BED (60 regions, 464 kb). Using the wrong one is the
-# classic HaloPlex QC mistake — it yields plausible numbers that mean something
-# else entirely.
+# Which BED. A HaloPlex design normally ships two: Amplicons (what was
+# physically amplified) for coverage QC and Covered/Regions for calling. Design
+# 22408-1387190209 ships only 22408-1387190209_Regions.bed (2007 regions, 464 kb),
+# so target_region and amplicons_region both point at it in settings.json.
+# amplicons_region stays a separate key: a design that does ship an Amplicons BED
+# can use it without a code change.
 ###################################################################
 token="${alignment_dir}/token.${sample}.bam_2_txt_coverage_qc"
 input_file="${alignment_dir}/${sample}.picard_ARRG.bam"

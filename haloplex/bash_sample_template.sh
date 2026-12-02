@@ -13,10 +13,11 @@ oneKG_indel="{oneKG_indel}"
 oneKG_snp="{oneKG_snp}"
 onmi_snp="{onmi_snp}"
 
-# HALOPLEX: two different BEDs, used for two different things.
-#   target_region    -> Covered.bed   (60 regions, 51.9 kb)  -> variant calling (-L)
-#   amplicons_region -> Amplicons.bed (1202 amplicons, 240 kb) -> coverage QC
-# Swapping them silently produces wrong results, not errors.
+# HALOPLEX: two BED keys, used for two different things.
+#   target_region    -> variant calling (-L)
+#   amplicons_region -> coverage QC
+# Design 22408-1387190209 ships only 22408-1387190209_Regions.bed (2007 regions,
+# 464 kb), so both keys point at that file. See settings.json and README.md.
 target_region="{target_region}"
 amplicons_region="{amplicons_region}"
 interval_padding="{interval_padding}"

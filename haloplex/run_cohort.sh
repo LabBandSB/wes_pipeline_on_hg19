@@ -54,9 +54,15 @@ echo "=== cohort stage started $(date) ==="
 MAP="$COHORT/sample_map.tsv"
 : > "$MAP"
 n=0
-for g in "$PROJECT"/*/*.g.vcf.gz; do
-    [ -f "$g" ] || continue
-    s=$(basename "$g" .g.vcf.gz)
+# A sample counts only when its HaplotypeCaller token exists. A .g.vcf.gz alone
+# may be a partial file from a killed run; the token is written only after the
+# GVCF was verified non-empty.
+for t in "$PROJECT"/*/token.*.bam_2_gvcf_gatk_HC; do
+    [ -f "$t" ] || continue
+    d=$(dirname "$t")
+    s=$(basename "$t" .bam_2_gvcf_gatk_HC); s=${s#token.}
+    g="$d/$s.g.vcf.gz"
+    [ -s "$g" ] || { echo "WARNING: token without GVCF: $t" >&2; continue; }
     printf '%s\t%s\n' "$s" "$g" >> "$MAP"
     n=$((n+1))
 done

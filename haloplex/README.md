@@ -13,12 +13,13 @@ they are actively wrong, and silently so.
 
 | | |
 |---|---|
-| Design name | `Cardio_Panel_96-genes` |
-| Design ID | `62192-1551680838` |
+| Design used | **`22408-1387190209`** (track "Agilent HaloPlex - ZMF96cardio") |
+| Regions | 2007 regions, 464 kb, 111 refGene genes |
 | Chemistry | Agilent HaloPlex |
 | Genome build | **hg19 / GRCh37** |
-| Run date | 2018-05-17 |
-| Finalized | 2019-03-04 |
+
+`runs.txt` names `Cardio_Panel_96-genes`, design `62192-1551680838`, finalized
+2019-03-04. That design is not the one used. See below.
 
 ### There are TWO designs on the NAS. Use the right one.
 
@@ -92,17 +93,16 @@ signature, not a bad library.
 
 ### 2. BQSR (`BaseRecalibrator` / `AnalyzeCovariates` / `PrintReads`) — removed
 
-**Why.** The WES template restricts `BaseRecalibrator` with `-L ${target_region}`.
-Over a 71 Mb exome that leaves plenty of known sites to fit covariate tables. Over
-464 kb it leaves a few thousand at best — far below what GATK needs for a stable estimate.
-The outcome is either an error or, worse, a confident but meaningless
-recalibration applied to every base.
+**Why.** The limit is not the number of known sites. BQSR fits per read group and
+is stable from roughly 100 M bases per read group. A sample here has ~2.4 M read
+pairs, i.e. several hundred Mb, so data volume is not the problem.
 
-Running BQSR unrestricted does not rescue it either: panel libraries carry very few
-off-target reads to widen the training set with.
+BQSR is skipped for two other reasons. Amplicon depth is very uneven, so a few
+deep amplicons dominate the covariate tables. And the gain on a deep 464 kb panel
+is small: calls are driven by depth, not by a fraction of a Phred point.
 
-Skipping BQSR on small panels is the standard choice. Base qualities from the
-sequencer are used as-is.
+Skipping BQSR on small amplicon panels is a common, accepted choice. Base
+qualities from the sequencer are used as-is.
 
 ### 3. VQSR (`VariantRecalibrator` / `ApplyRecalibration`) — removed, hard filtering kept
 
@@ -136,9 +136,10 @@ harder to spot. The new step reports mean depth and the fraction of target bases
 ≥20× and ≥100× per sample; `run_cohort.sh` aggregates them and flags any sample
 below 90% at 20×.
 
-Note it measures over **`Amplicons.bed`** (what was physically amplified) while
-calling uses **`Covered.bed`**. Mixing the two up is the classic HaloPlex QC error —
-it produces plausible numbers that mean something else.
+A HaloPlex design normally ships an Amplicons BED for QC and a Covered BED for
+calling. Design `22408-1387190209` ships only `22408-1387190209_Regions.bed`, so
+`target_region` and `amplicons_region` both point at it. The two keys stay
+separate for designs that ship both files.
 
 ### 6. ANNOVAR annotation — new step
 
@@ -154,7 +155,7 @@ genotyping" below.
 ### 7. Smaller changes
 
 - `RGPU` was hardcoded to `SureSelectV4` — a different capture chemistry, i.e. wrong
-  metadata in every BAM header. Now configurable, set to `HaloPlex_ZMF96cardio_1`.
+  metadata in every BAM header. Now configurable, set to `HaloPlex_22408-1387190209`.
 - Heap dropped from 64 G to 8 G. 64 G was sized for exome BAMs; here it only slows
   JVM startup.
 - Reference paths moved out of the Python source into `settings.json`. The WES
